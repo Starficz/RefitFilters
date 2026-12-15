@@ -88,3 +88,7 @@ gradle-app.setting
 .idea/csv-editor.xml
 Knights\ of\ Ludd.iml
 /.run
+
+# Release zips (release.py)
+/release/
+__pycache__/

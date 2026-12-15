@@ -1,0 +1,118 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "[0-9]*"
+      - "v[0-9]*"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout tag
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Verify version metadata and extract release notes
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          python3 - <<'PY'
+          import json, os, re, sys
+
+          tag = os.environ["TAG"]
+          tag_ver = tag[1:] if tag.startswith("v") else tag
+
+          def load_json(path):
+              with open(path, encoding="utf-8") as f:
+                  text = "\n".join(l for l in f.read().splitlines() if not l.lstrip().startswith("#"))
+              return json.loads(text)
+
+          mod_ver = load_json("mod_info.json")["version"]
+          mv = load_json("refitfilters.version")["modVersion"]
+          vfile_ver = f"{mv['major']}.{mv['minor']}.{mv['patch']}"
+
+          if mod_ver != tag_ver:
+              sys.exit(f"mod_info.json version ({mod_ver}) != tag ({tag_ver})")
+          if vfile_ver != tag_ver:
+              sys.exit(f"refitfilters.version ({vfile_ver}) != tag ({tag_ver})")
+
+          with open("CHANGELOGS.md", encoding="utf-8") as f:
+              changelog = f.read()
+          m = re.search(
+              r"^## Version " + re.escape(tag_ver) + r"\s*\n(.*?)(?=^## |\Z)",
+              changelog,
+              flags=re.MULTILINE | re.DOTALL,
+          )
+          if not m or not m.group(1).strip():
+              sys.exit(f"CHANGELOGS.md has no '## Version {tag_ver}' section")
+          with open("release-notes.md", "w", encoding="utf-8") as out:
+              out.write(m.group(1).strip() + "\n")
+
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as envf:
+              envf.write(f"RELEASE_TITLE=Refit Filters v{tag_ver}\n")
+
+          print(f"Verified {tag} (mod_info.json={mod_ver}, refitfilters.version={vfile_ver})")
+          PY
+
+      - name: Pack RefitFilters.zip
+        run: python3 release.py --ci
+
+      - name: Create draft release and upload RefitFilters.zip
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" release/RefitFilters.zip --clobber
+            gh release edit "$TAG" --title "$RELEASE_TITLE" --notes-file release-notes.md
+          else
+            gh release create "$TAG" release/RefitFilters.zip \
+              --title "$RELEASE_TITLE" \
+              --notes-file release-notes.md \
+              --draft
+          fi
+
+      - name: Publish release as latest
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: gh release edit "$TAG" --draft=false --prerelease=false --latest
+
+      - name: Verify /releases/latest/download/RefitFilters.zip
+        env:
+          TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          url="https://github.com/${REPO}/releases/latest/download/RefitFilters.zip"
+          for i in $(seq 1 10); do
+            loc=$(curl -sSI "$url" | awk -F': ' 'tolower($1)=="location"{print $2}' | tr -d '\r')
+            echo "Attempt $i: $url -> $loc"
+            if [[ "$loc" == *"/releases/download/${TAG}/RefitFilters.zip"* ]]; then
+              curl -fsSL -o /dev/null "$url"
+              echo "Verified live asset for $TAG"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "::error::/releases/latest/download/RefitFilters.zip did not resolve to $TAG"
+          exit 1
+
+      - name: Fast-forward main to release tag
+        run: |
+          git fetch origin refs/heads/main:refs/remotes/origin/main
+          if git merge-base --is-ancestor origin/main HEAD; then
+            git push origin HEAD:refs/heads/main
+            echo "Fast-forwarded main to $(git rev-parse --short HEAD)"
+          else
+            echo "::notice::origin/main is not an ancestor of ${GITHUB_REF_NAME}; skipping main fast-forward"
+          fi
