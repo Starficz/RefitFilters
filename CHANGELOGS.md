@@ -1,3 +1,6 @@
+## Version 4.0.1
+- Changed the LazyLib dependency in `mod_info.json` from 3.1.0 to 3.0.0.
+
 ## Version 4.0.0
 - Rebuilt on StarUILib, now requires StarUILib, PatchLib and LazyLib
 - Hooks the weapon and fighter pickers directly instead of checking every frame, so the filters are there the moment the picker opens
