@@ -1,3 +1,13 @@
+## Version 4.1.0
+- Changed the `EFF` filter and sort to use vanilla's Flux/damage (lower is better) instead of damage/flux
+- Added Fighter Speed filter (0 to 600 by default, configurable max) and Speed sort option
+- Reworked weapon and fighter search:
+  + Supports mod name, mod ID, design type, "Vanilla", and weapon/fighter roles and tags (such as PD, EMP, Beam, Strike)
+  + Improved short-query matching, acronyms, multi-word queries, and typo tolerance while cutting false positives
+  + Fixed whitespace-only queries hiding all items and respected the Design Type setting in search sorting
+- Fixed picker border alignment on empty slots and fighter pickers, and matched the sort divider to vanilla's
+- Fixed holding or pressing Ctrl (and other modifier/non-printing keys) playing the buzz sound in pickers
+
 ## Version 4.0.1
 - Changed the LazyLib dependency in `mod_info.json` from 3.1.0 to 3.0.0.
 

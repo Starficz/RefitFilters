@@ -72,9 +72,10 @@ fun UIPanelAPI.createSearchBarFilterPanel(
         lateinit var searchField: CustomPanelAPI
 
         fun appendCharIfPossible(char: Char): Boolean {
+            if (char == '\u0000' || char.isISOControl()) return false
             val hasRoomToAppend = measureTextSize(filterData.currentSearch.value + char).first < (searchField.width - 15f)
             val isValidChar = when (char) {
-                '\u0000', '%', '$' -> false
+                '%', '$' -> false
                 else -> true
             }
 
@@ -117,9 +118,10 @@ fun UIPanelAPI.createSearchBarFilterPanel(
             }
         }
 
-        /** Typing (not shortcuts, number keys or Enter, which belong to the game) goes into the search. */
-        fun isTyping(event: InputEventAPI) = !event.isCtrlDown && !event.isAltDown && event.eventValue !in (2..11) &&
-            event.eventValue != Keyboard.KEY_RETURN && event.eventValue != Keyboard.KEY_NUMPADENTER
+        /** Typing (not modifiers, shortcuts, number keys or Enter, which belong to the game) goes into the search. */
+        fun isTyping(event: InputEventAPI) = !event.isModifierKey && !event.isCtrlDown && !event.isAltDown &&
+            event.eventChar != '\u0000' && !event.eventChar.isISOControl() &&
+            event.eventValue !in (2..11) && event.eventValue != Keyboard.KEY_RETURN && event.eventValue != Keyboard.KEY_NUMPADENTER
 
         val blinkInterval = IntervalUtil(0.5f, 0.5f)
 
@@ -130,6 +132,7 @@ fun UIPanelAPI.createSearchBarFilterPanel(
                 val filterExtra = if (RFSettings.searchBarBehaviour == "Filter") "[x]" else ""
                 val sortAndFilterExtra = if (RFSettings.searchBarBehaviour == "Sort & Filter") "[x]" else ""
                 addPara("An automatically selected searchbar.", 0f)
+                addPara("Matches by name, role, design type, mod name/ID, or \"Vanilla\".", 0f)
                 addPara("Press either ESC or Shift + Backspace to clear all of its contents.",
                     0f, Misc.getTextColor(), Misc.getHighlightColor(), "ESC", "Shift + Backspace")
                 addPara("The searchbar has different modes that can be changed to within the mods configs, the [x] displays which one is currently active.",

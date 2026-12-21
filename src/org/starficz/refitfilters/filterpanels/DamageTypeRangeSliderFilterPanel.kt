@@ -44,7 +44,7 @@ fun UIPanelAPI.createDamageTypeRangeSliderFilterPanel(
 
     val watched = with(filterData) { mutableListOf<UIState<*>>(kineticDamage, heDamage, energyDamage, fragDamage, lowerRange, upperRange) }
     if (filterData is WeaponFilterData) with(filterData) { watched += listOf(dpsLower, dpsUpper, dmgLower, dmgUpper, effLower, effUpper) }
-    if (filterData is FighterFilterData) with(filterData) { watched += listOf(refitLower, refitUpper, sizeLower, sizeUpper) }
+    if (filterData is FighterFilterData) with(filterData) { watched += listOf(speedLower, speedUpper, refitLower, refitUpper, sizeLower, sizeUpper) }
     val refresh = Modifier.refreshPickerOn(pickerPanel, *watched.toTypedArray())
 
     // Exact size: FilterPanelCreator adds up the panels' heights right after creating them, before the first layout.
@@ -82,31 +82,33 @@ fun UIPanelAPI.createDamageTypeRangeSliderFilterPanel(
         createDamageTypeButton(energyIconPath, energyColor, filterData.energyDamage, "Show energy damage.")
         createDamageTypeButton(fragmentationIconPath, fragColor, filterData.fragDamage, "Show fragmentation damage.")
 
-        val range = StatSlider(SliderStat.RANGE, "range", filterData.lowerRange, filterData.upperRange, 0f, maxRange.toFloat(),
+        val range = StatSlider(SliderStat.RANGE, filterData.lowerRange, filterData.upperRange, 0f, maxRange.toFloat(),
             rangeIncrement.toFloat(), tickSnapping, { v -> if (v < 10000) v.toInt().toString() else "${v.toInt() / 1000}K" },
-            "Filters based on non-modified base range.")
+            "Filter by base range.")
 
         // the selector picks what the slider filters; each stat keeps its own limits
-        fun scaled(stat: SliderStat, name: String, scale: StatScale, lower: UIState<Float>, upper: UIState<Float>,
+        fun scaled(stat: SliderStat, scale: StatScale, lower: UIState<Float>, upper: UIState<Float>,
                    format: (Float) -> String, tooltip: String, labelEvery: Int = 5) =
-            StatSlider(stat, name, lower, upper, scale.min, scale.max, scale.step, tickSnapping, format, tooltip, labelEvery)
+            StatSlider(stat, lower, upper, scale.min, scale.max, scale.step, tickSnapping, format, tooltip, labelEvery)
         val whole = { v: Float -> v.toInt().toString() }
         val stats = when (filterData) {
             is WeaponFilterData -> listOf(
                 range,
-                scaled(SliderStat.DPS, "DPS", StatScale.DPS, filterData.dpsLower, filterData.dpsUpper, whole,
-                    "Filters based on sustained damage per second."),
-                scaled(SliderStat.DMG, "damage per shot", StatScale.DMG, filterData.dmgLower, filterData.dmgUpper, whole,
-                    "Filters based on damage per shot."),
-                scaled(SliderStat.EFF, "flux efficiency", StatScale.EFF, filterData.effLower, filterData.effUpper, { v -> String.format("%.1f", v) },
-                    "Filters based on flux efficiency: damage per point of flux."),
+                scaled(SliderStat.DPS, StatScale.DPS, filterData.dpsLower, filterData.dpsUpper, whole,
+                    "Filter by sustained DPS."),
+                scaled(SliderStat.DMG, StatScale.DMG, filterData.dmgLower, filterData.dmgUpper, whole,
+                    "Filter by damage per shot."),
+                scaled(SliderStat.EFF, StatScale.EFF, filterData.effLower, filterData.effUpper, { v -> String.format("%.1f", v) },
+                    "Filter by flux per damage (lower is better)."),
             )
             is FighterFilterData -> listOf(
                 range,
-                scaled(SliderStat.REFIT, "refit time", StatScale.REFIT, filterData.refitLower, filterData.refitUpper, whole,
-                    "Filters based on refit time: the seconds a lost fighter takes to replace."),
-                scaled(SliderStat.SIZE, "wing size", StatScale.SIZE, filterData.sizeLower, filterData.sizeUpper, whole,
-                    "Filters based on wing size: fighters per wing.", labelEvery = 1),
+                scaled(SliderStat.SPEED, StatScale.SPEED, filterData.speedLower, filterData.speedUpper, whole,
+                    "Filter by base top speed.", labelEvery = 8),
+                scaled(SliderStat.REFIT, StatScale.REFIT, filterData.refitLower, filterData.refitUpper, whole,
+                    "Filter by replacement time (seconds)."),
+                scaled(SliderStat.SIZE, StatScale.SIZE, filterData.sizeLower, filterData.sizeUpper, whole,
+                    "Filter by fighters per wing.", labelEvery = 1),
             )
             else -> listOf(range)
         }
@@ -120,7 +122,7 @@ fun UIPanelAPI.createDamageTypeRangeSliderFilterPanel(
 
 /** One stat the slider can show: its own range states, bounds, tick step and label format. */
 class StatSlider(
-    val stat: SliderStat, /** For the selector's tooltip. */ val name: String, val lower: UIState<Float>, val upper: UIState<Float>,
+    val stat: SliderStat, val lower: UIState<Float>, val upper: UIState<Float>,
     val min: Float, val max: Float, val step: Float, val snapping: Boolean, val format: (Float) -> String, val tooltip: String,
     /** Label every this many ticks when that ends on the last one (see RangeSlider); null: the ends and the thirds. */
     val labelEvery: Int? = null
@@ -155,13 +157,20 @@ private fun UIPanelAPI.StatSelector(filterData: FilterData, stats: List<StatSlid
             GL11.glRectf(x, cy + 1f - half, x + 1f, cy + 1f + half)
         }
     }
+    val selectorLine1 = "Click the left or right side to switch the slider stat."
+    val selectorLine2 = "Active filters stay applied when switching."
+    val selectorLine3 = "A yellow mark indicates an active filter."
+    val selectorTooltipWidth = maxOf(
+        measureTextSize(selectorLine1).first,
+        measureTextSize(selectorLine2).first,
+        measureTextSize(selectorLine3).first
+    ).let { (it + 6f).coerceAtLeast(300f) }
     lateinit var slider: CustomPanelAPI
     val look = Modifier
-        .tooltip(330f, TooltipMakerAPI.TooltipLocation.ABOVE) {
-            val names = stats.map { it.name }
-            addPara("Choose what the slider filters: ${names.dropLast(1).joinToString(", ")} or ${names.last()}.", 0f)
-            addPara("Click the right side for the next one, the left side or right-click for the one before.", 0f)
-            addPara("Every stat keeps its own limits, and all of them filter at once. A yellow mark below the name means that stat is filtering.",
+        .tooltip(selectorTooltipWidth, TooltipMakerAPI.TooltipLocation.ABOVE) {
+            addPara(selectorLine1, 0f)
+            addPara(selectorLine2, 0f)
+            addPara(selectorLine3,
                 0f, Misc.getTextColor(), Misc.getHighlightColor(), "yellow mark")
         }
         .onRenderBelow { alphaMult ->
@@ -292,11 +301,17 @@ private fun UIPanelAPI.RangeSlider(stat: StatSlider) {
         ?: listOf(0, ((sliderTickRanges.size - 1) / 3f).roundToInt(), ((sliderTickRanges.size - 1) * 2 / 3f).roundToInt(), sliderTickRanges.size - 1)
     val tickLabels = mutableListOf<Pair<LabelAPI, Int>>()
 
+    val sliderLine1 = "${stat.tooltip} Click or drag to adjust."
+    val sliderLine2 = "Setting the max to ${stat.format(maxRange)} removes the upper limit."
+    val sliderTooltipWidth = maxOf(
+        measureTextSize(sliderLine1).first,
+        measureTextSize(sliderLine2).first
+    ).let { (it + 6f).coerceAtLeast(300f) }
+
     val sliderModifier = Modifier
-        .tooltip(370f, TooltipMakerAPI.TooltipLocation.ABOVE) {
-            addPara(stat.tooltip, 0f)
-            addPara("Click anywhere within the slider to move the nearest point.", 0f)
-            addPara("Setting the maximum to ${stat.format(maxRange)} makes the upper limit infinite.",
+        .tooltip(sliderTooltipWidth, TooltipMakerAPI.TooltipLocation.ABOVE) {
+            addPara(sliderLine1, 0f)
+            addPara(sliderLine2,
                 0f, Misc.getTextColor(), Misc.getHighlightColor(), stat.format(maxRange))
         }
         // The black backing reaches 4 px below the panel (onRenderBelow), so clicks there count too.

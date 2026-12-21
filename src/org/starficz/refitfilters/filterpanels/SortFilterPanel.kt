@@ -1,5 +1,6 @@
 package org.starficz.refitfilters.filterpanels
 
+import com.fs.starfarer.api.Global
 import com.fs.starfarer.api.ui.CustomPanelAPI
 import com.fs.starfarer.api.ui.TooltipMakerAPI
 import com.fs.starfarer.api.ui.UIPanelAPI
@@ -16,7 +17,6 @@ import org.starficz.starui.components.*
 import org.starficz.starui.modifier.*
 import org.starficz.starui.Size
 import org.starficz.starui.vanilla.*
-import java.awt.Color
 
 /** The strip's height. */
 const val SORT_ROW_HEIGHT = 20f
@@ -88,7 +88,7 @@ private fun UIPanelAPI.SortItem(key: SortKey, active: Boolean, descending: Boole
     val look = Modifier
         .tooltip(300f, TooltipMakerAPI.TooltipLocation.ABOVE) {
             addPara(key.tooltip, 0f)
-            addPara("Click again to reverse the order.", 0f)
+            addPara("Click again to reverse.", 0f)
         }
         .onRenderBelow { alphaMult ->
             if (!active && !isHovering) return@onRenderBelow
@@ -134,20 +134,33 @@ private fun drawArrow(left: Float, top: Float, down: Boolean, alphaMult: Float) 
     GL11.glEnable(GL11.GL_TEXTURE_2D)
 }
 
-/** Vanilla's line under the mounted weapon: one colour, the last 7 px fading to nothing, as measured in game. */
-private val RULE_COLOR = Color(75, 165, 191)
-private val RULE_FADE = floatArrayOf(0.93f, 0.79f, 0.64f, 0.49f, 0.36f, 0.22f, 0.07f)
-
-/** The rule starts 2 px left of the filter rows, at the picker's frame, as vanilla's does. */
+/**
+ * Vanilla's separator line under the mounted weapon/fighter (`widgetBorderColorBright` at 0.75 alpha, fading to 0
+ * over the last 7 px, starting 2 px left of the row onto the picker's frame).
+ */
 private fun drawRule(left: Float, top: Float, width: Float, alphaMult: Float) {
+    val c = Global.getSettings().getColor("widgetBorderColorBright")
+    val r = c.red / 255f
+    val g = c.green / 255f
+    val b = c.blue / 255f
+    val a = (c.alpha / 255f) * 0.75f * alphaMult
     val start = left - 2f
-    val solid = width + 2f - RULE_FADE.size
+    val end = left + width
+    val fadeStart = end - 7f
+    val y0 = top - 1f
+    val y1 = top
     GL11.glDisable(GL11.GL_TEXTURE_2D)
-    glColor(RULE_COLOR, alphaMult, false)
-    GL11.glRectf(start, top - 1f, start + solid, top)
-    for ((i, fade) in RULE_FADE.withIndex()) {
-        glColor(RULE_COLOR, alphaMult * fade, false)
-        GL11.glRectf(start + solid + i, top - 1f, start + solid + i + 1f, top)
-    }
+    GL11.glEnable(GL11.GL_BLEND)
+    GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA)
+    GL11.glBegin(GL11.GL_QUAD_STRIP)
+    GL11.glColor4f(r, g, b, a)
+    GL11.glVertex2f(start, y0)
+    GL11.glVertex2f(start, y1)
+    GL11.glVertex2f(fadeStart, y0)
+    GL11.glVertex2f(fadeStart, y1)
+    GL11.glColor4f(r, g, b, 0f)
+    GL11.glVertex2f(end, y0)
+    GL11.glVertex2f(end, y1)
+    GL11.glEnd()
     GL11.glEnable(GL11.GL_TEXTURE_2D)
 }

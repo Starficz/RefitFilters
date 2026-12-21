@@ -69,13 +69,15 @@ class FighterFilterData : FilterData(
     val interceptorWing = state(true)
 
     // The stat filters the slider can show besides range, as for weapons.
+    val speedLower = state(StatScale.SPEED.min)
+    val speedUpper = state { StatScale.SPEED.max }
     val refitLower = state(StatScale.REFIT.min)
     val refitUpper = state { StatScale.REFIT.max }
     val sizeLower = state(StatScale.SIZE.min)
     val sizeUpper = state { StatScale.SIZE.max }
 
-    override val sortKeys = listOf(SortKey.NAME, SortKey.OP, SortKey.RANGE, SortKey.REFIT, SortKey.SIZE)
-    override val sliderStats = listOf(SliderStat.RANGE, SliderStat.REFIT, SliderStat.SIZE)
+    override val sortKeys = listOf(SortKey.NAME, SortKey.OP, SortKey.RANGE, SortKey.SPEED, SortKey.REFIT, SortKey.SIZE)
+    override val sliderStats = listOf(SliderStat.RANGE, SliderStat.SPEED, SliderStat.REFIT, SliderStat.SIZE)
 }
 
 /** What the picker lists can be sorted by (each picker shows its own [FilterData.sortKeys]). OP, highest first, is vanilla's own order. */
@@ -84,26 +86,28 @@ enum class SortKey(val label: String, val descendingFirst: Boolean, val tooltip:
     OP("OP", true, "Sort by ordnance point cost."),
     RANGE("RANGE", true, "Sort by base range."),
     DMG("DMG", true, "Sort by damage per shot."),
-    DPS("DPS", true, "Sort by sustained damage per second."),
-    EFF("EFF", true, "Sort by flux efficiency."),
+    DPS("DPS", true, "Sort by sustained DPS."),
+    EFF("EFF", false, "Sort by flux per damage (lower is better)."),
+    SPEED("SPEED", true, "Sort by base top speed."),
     REFIT("REFIT", false, "Sort by fighter replacement time."),
-    SIZE("SIZE", true, "Sort by wing size: fighters per wing."),
+    SIZE("SIZE", true, "Sort by fighters per wing."),
 }
 
-/** The stats the slider can filter by (weapons: range, DPS, DMG, EFF; fighters: range, REFIT, SIZE). */
-enum class SliderStat(val label: String) { RANGE("RANGE"), DPS("DPS"), DMG("DMG"), EFF("EFF"), REFIT("REFIT"), SIZE("SIZE") }
+/** The stats the slider can filter by (weapons: range, DPS, DMG, EFF; fighters: range, SPEED, REFIT, SIZE). */
+enum class SliderStat(val label: String) { RANGE("RANGE"), DPS("DPS"), DMG("DMG"), EFF("EFF"), SPEED("SPEED"), REFIT("REFIT"), SIZE("SIZE") }
 
 /**
  * The slider scales of the derived stats: lower end and tick step here, the top a setting (RFSettings, read each time:
  * a changed setting applies to the next build of the slider and, for the filters, the next reset). The top of each
  * scale means no upper limit, so the few weapons beyond it stay reachable: on 0.98.5a, damage per shot runs to 6000
- * (torpedoes) with 95% at or under 4000, sustained DPS to 1500, and damage per flux to 25 with 90% at or under 3.
- * Wings: refit time runs from 3 to 25 seconds, wing size from 1 to 6 fighters.
+ * (torpedoes) with 95% at or under 4000, sustained DPS to 1500, and flux per damage typically 0.3 to 2.0 (lower is better).
+ * Wings: top speed runs mostly from 110 to 500, refit time from 3 to 25 seconds, wing size from 1 to 6 fighters.
  */
 enum class StatScale(val min: Float, val step: Float, private val configuredMax: () -> Float) {
     DPS(0f, 100f, { RFSettings.weaponMaxDps.toFloat() }),
     DMG(0f, 100f, { RFSettings.weaponMaxDamage.toFloat() }),
     EFF(0f, 0.1f, { RFSettings.weaponMaxEfficiency.toFloat() }),
+    SPEED(0f, 25f, { RFSettings.fighterMaxSpeed.toFloat() }),
     REFIT(0f, 2f, { RFSettings.fighterMaxRefit.toFloat() }),
     SIZE(1f, 1f, { RFSettings.fighterMaxWingSize.toFloat() });
 

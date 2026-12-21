@@ -36,10 +36,6 @@ object FighterPickerPatch {
         val picker = context.self as? UIPanelAPI ?: return
         val innerPanel = context.getMethod(GET_INNER_PANEL).call() as? UIPanelAPI ?: return
         FilterPanelCreator.injectFilters(innerPanel, picker, PickerPanelType.Fighters)
-        // Vanilla trims the weapon picker's width by 3 px when a weapon is mounted but never trims the fighter
-        // picker, which leaves a wider margin left of the rows; Refit Filters has always narrowed it by 5 px.
-        // Runs after every build, and the build sets the width afresh, so it never accumulates.
-        picker.position.width -= 5f
     }
 
     /** Vanilla's filter step (the only instance method taking and returning a List); ours runs on what it kept. */

@@ -145,7 +145,7 @@ object FilterPanelCreator {
                 prev != null -> Anchor.below.sibling(prev).matchingLeftEdge(pad)
                 currentlyMountedText != null && currentlySelected != null ->
                     Anchor.below.sibling(currentlySelected).matchingLeftEdge(5f)
-                else -> Anchor.inside.topLeft.ofParent(5f, -2f)
+                else -> Anchor.inside.topLeft.ofParent(5f, 2f)
             }
             val height = if (row == Row.Sort) SORT_PANEL_HEIGHT else filterRowHeight
             previous = innerPanel.inject(row.key, Size.exact(rowWidth, height), Modifier.anchor(anchor)) {
@@ -169,19 +169,13 @@ object FilterPanelCreator {
         noItems?.position?.belowLeft(last, listGap)
     }
 
-    /** How well a fighter wing matches the search: its best fuzzy score over name, manufacturer and source mod. */
+    /** How well a fighter wing matches the search (0 = no match). */
     fun fighterSearchScore(search: String, spec: FighterWingSpecAPI): Int =
-        maxOf(FuzzySearch.fuzzyMatch(search, spec.wingName).second,
-            spec.variant?.hullSpec?.manufacturer?.let { FuzzySearch.fuzzyMatch(search, it).second } ?: 0,
-            spec.sourceMod?.let { FuzzySearch.fuzzyMatch(search, it.name).second } ?: 0
-        )
+        FuzzySearch.scoreFighter(search, spec, RFSettings.searchByDesignType)
 
-    /** How well a weapon matches the search: its best fuzzy score over name, manufacturer and source mod. */
+    /** How well a weapon matches the search (0 = no match). */
     fun weaponSearchScore(search: String, spec: WeaponSpecAPI): Int =
-        maxOf(FuzzySearch.fuzzyMatch(search, spec.weaponName).second,
-            FuzzySearch.fuzzyMatch(search, spec.manufacturer).second,
-            spec.sourceMod?.let { FuzzySearch.fuzzyMatch(search, it.name).second } ?: 0
-        )
+        FuzzySearch.scoreWeapon(search, spec, RFSettings.searchByDesignType)
 
     fun weaponFiltered(weaponSpec: WeaponSpecAPI, filterData: WeaponFilterData): Boolean{
         with(filterData){
@@ -208,14 +202,8 @@ object FilterPanelCreator {
             if (WeaponStats.outside(WeaponStats.damagePerShot(weaponSpec), dmgLower.value, dmgUpper.value, StatScale.DMG)) return true
             if (WeaponStats.outside(WeaponStats.efficiency(weaponSpec), effLower.value, effUpper.value, StatScale.EFF)) return true
 
-            if (RFSettings.searchBarBehaviour != "Sort" && currentSearch.value.isNotEmpty()) {
-                val searchByDesignType = RFSettings.searchByDesignType
-
-                val matchesName = FuzzySearch.fuzzyMatch(currentSearch.value, weaponSpec.weaponName).second >= 110
-                val matchesDesignType = FuzzySearch.fuzzyMatch(currentSearch.value, weaponSpec.manufacturer).second >= 140 ||
-                        weaponSpec.sourceMod?.let { FuzzySearch.fuzzyMatch(currentSearch.value, it.name).second >= 140 } ?: false
-
-                if (!matchesName && !searchByDesignType || searchByDesignType && !matchesName && !matchesDesignType) {
+            if (RFSettings.searchBarBehaviour != "Sort" && currentSearch.value.isNotBlank()) {
+                if (FuzzySearch.scoreWeapon(currentSearch.value, weaponSpec, RFSettings.searchByDesignType) <= 0) {
                     return true
                 }
             }
@@ -237,16 +225,12 @@ object FilterPanelCreator {
             if (fighterSpec.range < lowerRange.value) return true
             if (fighterSpec.range > upperRange.value && upperRange.value.toInt() != RFSettings.fighterMaxRange) return true
 
+            if (WeaponStats.outside(WingStats.speed(fighterSpec), speedLower.value, speedUpper.value, StatScale.SPEED)) return true
             if (WeaponStats.outside(WingStats.refitTime(fighterSpec), refitLower.value, refitUpper.value, StatScale.REFIT)) return true
             if (WeaponStats.outside(WingStats.size(fighterSpec), sizeLower.value, sizeUpper.value, StatScale.SIZE)) return true
 
-            if (RFSettings.searchBarBehaviour != "Sort" && currentSearch.value.isNotEmpty()) {
-                val searchByDesignType = RFSettings.searchByDesignType
-
-                val matchesName = FuzzySearch.fuzzyMatch(currentSearch.value, fighterSpec.wingName).second >= 75
-                val matchesDesignType = fighterSpec.sourceMod?.let { FuzzySearch.fuzzyMatch(currentSearch.value, it.name).second >= 80 } ?: false ||
-                        fighterSpec.variant?.hullSpec?.manufacturer?.let { FuzzySearch.fuzzyMatch(currentSearch.value, it).second >= 80 } ?: false
-                if (!matchesName && !searchByDesignType || searchByDesignType && !matchesName && !matchesDesignType) {
+            if (RFSettings.searchBarBehaviour != "Sort" && currentSearch.value.isNotBlank()) {
+                if (FuzzySearch.scoreFighter(currentSearch.value, fighterSpec, RFSettings.searchByDesignType) <= 0) {
                     return true
                 }
             }

@@ -12,13 +12,13 @@ object WeaponStats {
     /** Sustained damage per second: burst weapons over their whole cycle, ammo-limited ones at their reload rate. */
     fun dps(spec: WeaponSpecAPI): Float = spec.derivedStats.sustainedDps
 
-    /** Damage per point of flux. A damaging weapon that makes no flux is infinitely efficient; one that does no damage is 0. */
+    /** Flux per point of damage (lower is better, matching vanilla's tooltip). Zero-flux damaging weapons are 0; zero-damage ones are infinite. */
     fun efficiency(spec: WeaponSpecAPI): Float {
         val fluxPerDamage = spec.derivedStats.fluxPerDam
         return when {
-            fluxPerDamage.isNaN() || damagePerShot(spec) <= 0f && dps(spec) <= 0f -> 0f
-            fluxPerDamage <= 0f -> Float.POSITIVE_INFINITY
-            else -> 1f / fluxPerDamage
+            fluxPerDamage.isNaN() || damagePerShot(spec) <= 0f && dps(spec) <= 0f -> Float.POSITIVE_INFINITY
+            fluxPerDamage <= 0f -> 0f
+            else -> fluxPerDamage
         }
     }
 
@@ -45,12 +45,14 @@ object WeaponStats {
 
 /** The wing stats the fighter picker's sort row and stat slider use. */
 object WingStats {
+    fun speed(spec: FighterWingSpecAPI): Float = spec.variant?.hullSpec?.engineSpec?.maxSpeed ?: 0f
     fun refitTime(spec: FighterWingSpecAPI): Float = spec.refitTime
     fun size(spec: FighterWingSpecAPI): Float = spec.numFighters.toFloat()
 
     private fun value(key: SortKey, spec: FighterWingSpecAPI): Float = when (key) {
         SortKey.OP -> spec.getOpCost(null)   // base cost, as for weapons
         SortKey.RANGE -> spec.range
+        SortKey.SPEED -> speed(spec)
         SortKey.REFIT -> refitTime(spec)
         SortKey.SIZE -> size(spec)
         else -> 0f

@@ -9,11 +9,13 @@ object RFSettings : LunaSettingsListener {
     // The Radio settings' labels (LunaSettings.csv); before the values below, which are read through them.
     private val sortKeys = mapOf(
         "Name" to SortKey.NAME, "OP" to SortKey.OP, "Range" to SortKey.RANGE, "Damage" to SortKey.DMG,
-        "DPS" to SortKey.DPS, "Flux Efficiency" to SortKey.EFF, "Refit Time" to SortKey.REFIT, "Wing Size" to SortKey.SIZE
+        "DPS" to SortKey.DPS, "Flux Efficiency" to SortKey.EFF, "Speed" to SortKey.SPEED,
+        "Refit Time" to SortKey.REFIT, "Wing Size" to SortKey.SIZE
     )
     private val sliderStats = mapOf(
         "Range" to SliderStat.RANGE, "DPS" to SliderStat.DPS, "Damage" to SliderStat.DMG,
-        "Flux Efficiency" to SliderStat.EFF, "Refit Time" to SliderStat.REFIT, "Wing Size" to SliderStat.SIZE
+        "Flux Efficiency" to SliderStat.EFF, "Speed" to SliderStat.SPEED,
+        "Refit Time" to SliderStat.REFIT, "Wing Size" to SliderStat.SIZE
     )
     private fun sortKey(id: String) = sortKeys[LunaSettings.getString(modID, id)] ?: SortKey.OP
     private fun descending(id: String) = LunaSettings.getString(modID, id) != "Ascending"
@@ -48,6 +50,7 @@ object RFSettings : LunaSettingsListener {
     var weaponMaxDps = LunaSettings.getInt(modID, "refitfilters_weaponMaxDps")!!
     var weaponMaxDamage = LunaSettings.getInt(modID, "refitfilters_weaponMaxDamage")!!
     var weaponMaxEfficiency = LunaSettings.getDouble(modID, "refitfilters_weaponMaxEfficiency")!!
+    var fighterMaxSpeed = LunaSettings.getInt(modID, "refitfilters_fighterMaxSpeed")!!
     var fighterMaxRefit = LunaSettings.getInt(modID, "refitfilters_fighterMaxRefit")!!
     var fighterMaxWingSize = LunaSettings.getInt(modID, "refitfilters_fighterMaxWingSize")!!
 
@@ -83,6 +86,7 @@ object RFSettings : LunaSettingsListener {
             weaponMaxDps = LunaSettings.getInt(RFSettings.modID, "refitfilters_weaponMaxDps")!!
             weaponMaxDamage = LunaSettings.getInt(RFSettings.modID, "refitfilters_weaponMaxDamage")!!
             weaponMaxEfficiency = LunaSettings.getDouble(RFSettings.modID, "refitfilters_weaponMaxEfficiency")!!
+            fighterMaxSpeed = LunaSettings.getInt(RFSettings.modID, "refitfilters_fighterMaxSpeed")!!
             fighterMaxRefit = LunaSettings.getInt(RFSettings.modID, "refitfilters_fighterMaxRefit")!!
             fighterMaxWingSize = LunaSettings.getInt(RFSettings.modID, "refitfilters_fighterMaxWingSize")!!
 
