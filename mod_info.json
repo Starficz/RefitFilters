@@ -3,7 +3,7 @@
     "name": "Refit Filters",
     "author": "Starficz",
     "utility": "true",
-    "version": "4.1.0",
+    "version": "4.1.1",
     "description": "Adds additional filters to the refit weapon picker.",
     "gameVersion": "0.98.5a-RC6",
     "jars":["jars/RefitFilters.jar"],

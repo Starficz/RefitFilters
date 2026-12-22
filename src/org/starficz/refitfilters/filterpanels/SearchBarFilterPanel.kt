@@ -162,9 +162,16 @@ fun UIPanelAPI.createSearchBarFilterPanel(
                     else deleteCharIfPossible(event)
                 }
                 else if (event.eventValue == Keyboard.KEY_V && event.isCtrlDown) {
-                    val clipboard = Toolkit.getDefaultToolkit().systemClipboard.getData(DataFlavor.stringFlavor) as String
-                    for (char in clipboard) {
-                        appendCharIfPossible(char)
+                    val clipboard = runCatching {
+                        val contents = Toolkit.getDefaultToolkit().systemClipboard.getContents(null)
+                        if (contents != null && contents.isDataFlavorSupported(DataFlavor.stringFlavor)) {
+                            contents.getTransferData(DataFlavor.stringFlavor) as? String
+                        } else null
+                    }.getOrNull()
+                    if (!clipboard.isNullOrEmpty()) {
+                        for (char in clipboard) {
+                            if (!appendCharIfPossible(char) && char != '\u0000' && !char.isISOControl() && char != '%' && char != '$') break
+                        }
                     }
                     event.consume()
                 }

@@ -1,3 +1,6 @@
+## Version 4.1.1
+- Fixed crash when pressing Ctrl + V with non-text or empty clipboard contents
+
 ## Version 4.1.0
 - Changed the `EFF` filter and sort to use vanilla's Flux/damage (lower is better) instead of damage/flux
 - Added Fighter Speed filter (0 to 600 by default, configurable max) and Speed sort option
